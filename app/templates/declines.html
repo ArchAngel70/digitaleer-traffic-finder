@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <h1>Declines</h1>
+    <form class="filters" method="get">
+        <label>Decline type
+            <select name="decline_type">
+                <option value="">All</option>
+                {% for option in ['long_term_decline', 'recent_decline', 'both'] %}
+                <option value="{{ option }}" {% if selected_decline_type == option %}selected{% endif %}>{{ option|decline_type_label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Diagnosis
+            <select name="diagnosis">
+                <option value="">All</option>
+                {% for option in diagnoses %}
+                <option value="{{ option }}" {% if selected_diagnosis == option %}selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Sort
+            <select name="sort">
+                <option value="severity" {% if sort == 'severity' %}selected{% endif %}>Severity</option>
+                <option value="annual_sessions" {% if sort == 'annual_sessions' %}selected{% endif %}>Annual session loss</option>
+                <option value="annual_clicks" {% if sort == 'annual_clicks' %}selected{% endif %}>Annual click loss</option>
+            </select>
+        </label>
+        <button class="button primary" type="submit">Apply</button>
+        <a class="button" href="/declines/export?decline_type={{ selected_decline_type or '' }}&diagnosis={{ selected_diagnosis or '' }}&sort={{ sort }}">Export CSV</a>
+    </form>
+</section>
+<section class="panel">
+    <p class="table-legend"><strong>How to read this table:</strong> <span>Current / Comparison</span> shows the latest period versus the previous matching period, followed by the percent change. <strong>Severity</strong> is a priority score: higher values usually mean bigger estimated traffic loss and stronger agreement between GA4, clicks, impressions, and position signals.</p>
+    <div class="table-wrap">
+    <table class="declines-table">
+        <thead>
+            <tr>
+                <th>Page</th>
+                <th>Annual sessions</th>
+                <th>Annual clicks</th>
+                <th>90-day sessions</th>
+                <th>90-day clicks</th>
+                <th>Severity</th>
+                <th>Decline type</th>
+                <th>Diagnosis</th>
+                <th>First detected</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in summaries %}
+            <tr>
+                <td class="page-col"><a href="/pages{{ item.page_key }}">{{ item.page_key }}</a></td>
+                <td>
+                    <div class="metric-cell">
+                        <span class="metric-pair">{{ item.annual_sessions.current|int }} / {{ item.annual_sessions.baseline|int }}</span>
+                        <strong class="metric-change">{{ '%.1f'|format(item.annual_sessions.change_pct or 0) }}%</strong>
+                    </div>
+                </td>
+                <td>
+                    <div class="metric-cell">
+                        <span class="metric-pair">{{ item.annual_clicks.current|int }} / {{ item.annual_clicks.baseline|int }}</span>
+                        <strong class="metric-change">{{ '%.1f'|format(item.annual_clicks.change_pct or 0) }}%</strong>
+                    </div>
+                </td>
+                <td>
+                    <div class="metric-cell">
+                        <span class="metric-pair">{{ item.recent_sessions.current|int }} / {{ item.recent_sessions.baseline|int }}</span>
+                        <strong class="metric-change">{{ '%.1f'|format(item.recent_sessions.change_pct or 0) }}%</strong>
+                    </div>
+                </td>
+                <td>
+                    <div class="metric-cell">
+                        <span class="metric-pair">{{ item.recent_clicks.current|int }} / {{ item.recent_clicks.baseline|int }}</span>
+                    </div>
+                </td>
+                <td><strong>{{ item.severity_score }}</strong></td>
+                <td><span class="pill">{{ item.decline_type|decline_type_label }}</span></td>
+                <td>{{ item.diagnosis_label }}</td>
+                <td>{{ item.first_detected_date }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endblock %}

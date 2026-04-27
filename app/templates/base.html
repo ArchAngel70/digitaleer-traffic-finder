@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title or 'Traffic Finder' }}</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}?v=20260426-neon11">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="{{ url_for('static', path='js/app.js') }}?v=20260426-neon11"></script>
+</head>
+<body>
+    <div class="app-background" aria-hidden="true">
+        <div class="aurora one"></div>
+        <div class="aurora two"></div>
+        <div class="aurora three"></div>
+    </div>
+    <div class="app-shell">
+        <header class="site-header">
+            <div class="brand-lockup">
+                <a class="brand" href="/dashboard">Traffic Finder</a>
+                <p class="subhead">Annual-first organic decline detection for GSC and GA4, designed to surface the biggest organic losses and overlapping search intent fast.</p>
+            </div>
+            <nav class="site-nav">
+                <a href="/setup">Setup</a>
+                <a href="/dashboard">Dashboard</a>
+                <a href="/opportunities">Opportunities</a>
+                <a href="/watchlist">Watchlist</a>
+                <a href="/weekly-summary">Weekly Summary</a>
+                <a href="/declines">Declines</a>
+                <a href="/cannibalization">Cannibalization</a>
+            </nav>
+        </header>
+        <main class="container">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

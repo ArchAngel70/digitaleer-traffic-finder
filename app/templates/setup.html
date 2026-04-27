@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <h1>Setup</h1>
+    <p>Connect one Search Console property and one GA4 property. If Google credentials are missing, demo data stays available.</p>
+    <div class="actions">
+        {% if oauth_ready %}
+        <a class="button primary" href="/auth/google/login">Reconnect Google</a>
+        {% else %}
+        <span class="pill warning">OAuth not configured. Demo mode is active.</span>
+        {% endif %}
+    </div>
+    {% if google_connection %}
+    <p><strong>Connected Google account:</strong> {{ google_connection.google_account_email }}</p>
+    {% endif %}
+    {% if setup_error %}
+    <p><strong>Google setup error:</strong> {{ setup_error }}</p>
+    {% endif %}
+</section>
+
+<section class="grid two">
+    <form class="panel" method="post" action="/api/property-connections">
+        <h2>Create property connection</h2>
+        <label>Name<input type="text" name="name" value="Primary Property Pair" required></label>
+        <label>Search Console property
+            <select name="gsc_property_id" id="gsc_property_id" required>
+                {% if sc_properties %}
+                    {% for property in sc_properties %}
+                    <option value="{{ property.id }}" data-label="{{ property.label }}">{{ property.label }}</option>
+                    {% endfor %}
+                {% else %}
+                    <option value="">No Search Console properties found</option>
+                {% endif %}
+            </select>
+        </label>
+        <input type="hidden" name="gsc_property_label" id="gsc_property_label" value="">
+        <label>GA4 property
+            <select name="ga4_property_id" id="ga4_property_id" required>
+                {% if ga4_properties %}
+                    {% for property in ga4_properties %}
+                    <option value="{{ property.id }}" data-label="{{ property.label }}">{{ property.label }}</option>
+                    {% endfor %}
+                {% else %}
+                    <option value="">No GA4 properties found</option>
+                {% endif %}
+            </select>
+        </label>
+        <input type="hidden" name="ga4_property_label" id="ga4_property_label" value="">
+        <button class="button primary" type="submit">Save connection</button>
+    </form>
+
+    <section class="panel">
+        <h2>Existing connections</h2>
+        {% for connection in property_connections %}
+        <article class="card compact">
+            <div>
+                <strong>{{ connection.name }}</strong>
+                <p>{{ connection.gsc_property_label }} / {{ connection.ga4_property_label }}</p>
+            </div>
+            <form method="post" action="/property-connections/{{ connection.id }}/initial-sync">
+                <button class="button primary" type="submit">Run initial sync</button>
+            </form>
+        </article>
+        {% else %}
+        <p>No property connections yet.</p>
+        {% endfor %}
+    </section>
+</section>
+<script>
+function syncHiddenLabel(selectId, hiddenId) {
+    const select = document.getElementById(selectId);
+    const hidden = document.getElementById(hiddenId);
+    if (!select || !hidden) return;
+    const update = () => {
+        const option = select.options[select.selectedIndex];
+        hidden.value = option ? (option.dataset.label || option.text) : "";
+    };
+    update();
+    select.addEventListener("change", update);
+}
+syncHiddenLabel("gsc_property_id", "gsc_property_label");
+syncHiddenLabel("ga4_property_id", "ga4_property_label");
+</script>
+{% endblock %}

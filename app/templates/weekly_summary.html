@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <div class="split">
+        <div>
+            <h1>Weekly summary</h1>
+            <p>A quick readout of what changed recently and what the team should tackle next.</p>
+        </div>
+        <div class="actions">
+            <a class="button" href="/sync-changes">Sync-to-sync changes</a>
+            <a class="button" href="/opportunities">Opportunity queue</a>
+        </div>
+    </div>
+</section>
+
+{% if change_summary %}
+<section class="stats-grid">
+    <div class="stat-card"><span>New declines</span><strong>{{ change_summary.new_declines|length }}</strong></div>
+    <div class="stat-card"><span>Resolved declines</span><strong>{{ change_summary.resolved_declines|length }}</strong></div>
+    <div class="stat-card"><span>Worsened declines</span><strong>{{ change_summary.worsened_declines|length }}</strong></div>
+    <div class="stat-card"><span>New cannibalization issues</span><strong>{{ change_summary.new_cannibalization|length }}</strong></div>
+    <div class="stat-card"><span>Resolved cannibalization issues</span><strong>{{ change_summary.resolved_cannibalization|length }}</strong></div>
+    <div class="stat-card"><span>Open opportunities</span><strong>{{ open_items|length }}</strong></div>
+    <div class="stat-card"><span>Items in ClickUp</span><strong>{{ clickup_linked }}</strong></div>
+    <div class="stat-card"><span>Brand cannibalization</span><strong>{{ brand_cannibalization }}</strong></div>
+    <div class="stat-card"><span>Non-brand cannibalization</span><strong>{{ non_brand_cannibalization }}</strong></div>
+</section>
+{% endif %}
+
+<section class="grid two">
+    <section class="panel weekly-panel">
+        <h2>What changed</h2>
+        {% if change_summary %}
+        <ul class="detail-list">
+            <li>Latest sync: {{ change_summary.latest_sync.finished_at }}</li>
+            <li>Previous sync: {{ change_summary.previous_sync.finished_at }}</li>
+            <li>{{ change_summary.new_declines|length }} new decline issues appeared.</li>
+            <li>{{ change_summary.resolved_declines|length }} decline issues resolved.</li>
+            <li>{{ change_summary.new_cannibalization|length }} new cannibalization issues appeared.</li>
+            <li>{{ clickup_linked }} watched items are currently linked to ClickUp.</li>
+        </ul>
+        {% else %}
+        <p class="detail-summary">Weekly summary needs at least two completed syncs before it can compare change over time.</p>
+        {% endif %}
+    </section>
+    <section class="panel weekly-panel">
+        <h2>Top priorities this week</h2>
+        {% if open_items %}
+        <div class="stack-list">
+            {% for item in open_items[:5] %}
+            <div class="saved-view-row">
+                <div>
+                    <strong><a href="{{ item.detail_url }}">{{ item.title }}</a></strong>
+                    <div class="saved-view-meta">
+                        <span>{{ item.item_type|title }}</span>
+                        <span>{{ item.status|replace('_', ' ')|title }}</span>
+                        <span>Score {{ item.score }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="detail-summary">No open items yet.</p>
+        {% endif %}
+    </section>
+</section>
+
+<section class="grid two">
+    <section class="panel weekly-panel">
+        <h2>Biggest recoveries</h2>
+        {% if change_summary and change_summary.resolved_declines %}
+        <ul class="detail-list">
+            {% for item in change_summary.resolved_declines %}
+            <li><a href="/pages{{ item.page_key }}">{{ item.page_key }}</a> moved out of the decline set.</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="detail-summary">No major recoveries were detected between the last two syncs.</p>
+        {% endif %}
+    </section>
+    <section class="panel weekly-panel">
+        <h2>Major cannibalization risks</h2>
+        {% if top_cannibalization %}
+        <ul class="detail-list">
+            {% for item in top_cannibalization %}
+            <li><a href="/cannibalization/query?query={{ item.query|quote_query }}&lens=recent">{{ item.query }}</a> — {{ item.page_count }} pages, score {{ item.risk_score }}</li>
+            {% endfor %}
+        </ul>
+        <p class="table-legend">Using recent 90-day data through {{ cannibalization_anchor_date }}.</p>
+        {% else %}
+        <p class="detail-summary">No current cannibalization risks were found for the recent lens.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

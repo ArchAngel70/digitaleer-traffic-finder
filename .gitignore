@@ -1,0 +1,11 @@
+.env
+.venv/
+.pytest_cache/
+__pycache__/
+.idea/
+.DS_Store
+traffic_finder.db
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/

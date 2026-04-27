@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <div class="split">
+        <div>
+            <h1>Watchlist</h1>
+            <p class="detail-summary">Track the pages, queries, and page pairs that matter most, then review whether they are new, worsening, active, or resolved after each sync.</p>
+            {% if clickup_enabled %}
+            <p class="table-legend"><strong>ClickUp sync:</strong> enabled. The watchlist page now loads fast and stays local by default. Load ClickUp lists only when you want to choose or change a destination list for an item.</p>
+            {% else %}
+            <p class="table-legend"><strong>ClickUp sync:</strong> not configured yet. Add <code>CLICKUP_API_TOKEN</code> and <code>CLICKUP_LIST_ID</code> to your <code>.env</code> file to send watched items into ClickUp automatically.</p>
+            {% endif %}
+        </div>
+        <div class="actions">
+            <a class="button" href="/opportunities">Opportunity queue</a>
+            <a class="button" href="/sync-changes">Sync-to-sync changes</a>
+            {% if clickup_enabled %}
+            <a class="button" href="/watchlist?item_type={{ selected_item_type }}&change_state={{ selected_change_state }}&load_clickup_lists=1">{{ "Refresh ClickUp lists" if clickup_lists_loaded else "Load ClickUp lists" }}</a>
+            {% endif %}
+        </div>
+    </div>
+    <form class="filters" method="get">
+        <label>Type
+            <select name="item_type">
+                <option value="all" {% if selected_item_type == 'all' %}selected{% endif %}>All</option>
+                <option value="page" {% if selected_item_type == 'page' %}selected{% endif %}>Pages</option>
+                <option value="cannibalization_query" {% if selected_item_type == 'cannibalization_query' %}selected{% endif %}>Queries</option>
+                <option value="cannibalization_pair" {% if selected_item_type == 'cannibalization_pair' %}selected{% endif %}>Page pairs</option>
+            </select>
+        </label>
+        <label>Change state
+            <select name="change_state">
+                <option value="all" {% if selected_change_state == 'all' %}selected{% endif %}>All</option>
+                {% for option in change_state_options %}
+                <option value="{{ option }}" {% if selected_change_state == option %}selected{% endif %}>{{ option.replace('_', ' ')|title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="button primary" type="submit">Apply</button>
+    </form>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card"><span>Total watched</span><strong>{{ summary.total_items }}</strong></div>
+    <div class="stat-card"><span>New</span><strong>{{ summary.new_items }}</strong></div>
+    <div class="stat-card"><span>Worsening</span><strong>{{ summary.worsening_items }}</strong></div>
+    <div class="stat-card"><span>Active</span><strong>{{ summary.active_items }}</strong></div>
+    <div class="stat-card"><span>Resolved</span><strong>{{ summary.resolved_items }}</strong></div>
+</section>
+
+<section class="panel">
+    {% if items %}
+    <div class="opportunity-list">
+        {% for item in items %}
+        <article class="opportunity-card">
+            <div class="split">
+                <div>
+                    <div class="opportunity-meta">
+                        <span class="pill">{{ item.item_type }}</span>
+                        <span class="pill">{{ item.change_state|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ item.decision_status|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ item.task_stage|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ item.clickup_sync_status|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ "Send to ClickUp" if item.send_to_clickup else "ClickUp paused" }}</span>
+                    </div>
+                    <h2 class="opportunity-title"><a href="{{ item.detail_url }}">{{ item.title }}</a></h2>
+                    <p class="detail-summary">{{ item.summary }}</p>
+                    {% if item.primary_recommendation %}
+                    <p class="table-legend"><strong>Recommended next move:</strong> {{ item.primary_recommendation }}</p>
+                    {% endif %}
+                </div>
+                <div class="opportunity-score">
+                    <span>Signal score</span>
+                    <strong>{{ item.score }}</strong>
+                </div>
+            </div>
+            <ul class="detail-list">
+                {% for stat in item.meta %}
+                <li>{{ stat }}</li>
+                {% endfor %}
+            </ul>
+            {% if item.note_text %}
+            <p class="table-legend"><strong>Team note:</strong> {{ item.note_text }}</p>
+            {% endif %}
+            {% if item.clickup_last_error %}
+            <p class="table-legend"><strong>ClickUp error:</strong> {{ item.clickup_last_error }}</p>
+            {% endif %}
+            {% if item.clickup_task_id %}
+            <p class="table-legend"><strong>ClickUp task ID:</strong> {{ item.clickup_task_id }}</p>
+            {% endif %}
+            {% if clickup_enabled and clickup_lists_loaded %}
+            <form class="filters" method="post" action="/watchlist/{{ item.id }}/clickup-list">
+                <input type="hidden" name="redirect_to" value="/watchlist?item_type={{ selected_item_type }}&change_state={{ selected_change_state }}&load_clickup_lists=1">
+                <label>ClickUp list
+                    <select name="clickup_list_id">
+                        <option value="">Choose a ClickUp list</option>
+                        {% for option in clickup_list_options %}
+                        <option value="{{ option.id }}" {% if item.clickup_list_id == option.id %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Assignee
+                    <select name="clickup_assignee_id">
+                        <option value="">No assignee</option>
+                        {% for option in clickup_user_options %}
+                        <option value="{{ option.id }}" {% if item.clickup_assignee_id == option.id %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Due date
+                    <input type="date" name="clickup_due_date" value="{{ item.clickup_due_date or '' }}">
+                </label>
+                <button class="button" type="submit">Save ClickUp settings</button>
+            </form>
+            {% endif %}
+            {% if item.clickup_list_label %}
+            <p class="table-legend"><strong>Current ClickUp list:</strong> {{ item.clickup_list_label }}</p>
+            {% elif item.clickup_list_id %}
+            <p class="table-legend"><strong>Current ClickUp list ID:</strong> {{ item.clickup_list_id }}</p>
+            {% elif item.clickup_sync_status == "needs_list" %}
+            <p class="table-legend"><strong>Next step:</strong> choose a ClickUp list for this item before syncing it.</p>
+            {% endif %}
+            {% if item.clickup_assignee_label %}
+            <p class="table-legend"><strong>Assigned to:</strong> {{ item.clickup_assignee_label }}</p>
+            {% elif item.clickup_assignee_id %}
+            <p class="table-legend"><strong>Assignee ID:</strong> {{ item.clickup_assignee_id }}</p>
+            {% endif %}
+            {% if item.clickup_due_date %}
+            <p class="table-legend"><strong>Due date:</strong> {{ item.clickup_due_date }}</p>
+            {% endif %}
+            <div class="actions">
+                <a class="button primary" href="{{ item.detail_url }}">Open item</a>
+                {% if clickup_enabled %}
+                <form method="post" action="/watchlist/{{ item.id }}/clickup-sync">
+                    <input type="hidden" name="redirect_to" value="/watchlist?item_type={{ selected_item_type }}&change_state={{ selected_change_state }}{% if clickup_lists_loaded %}&load_clickup_lists=1{% endif %}">
+                    <button
+                        class="button"
+                        type="submit"
+                        {% if not item.send_to_clickup or (item.clickup_sync_status == "needs_list" and not item.clickup_list_id) %}disabled{% endif %}
+                    >
+                        {% if item.clickup_task_id %}
+                        Update ClickUp now
+                        {% else %}
+                        Send to ClickUp now
+                        {% endif %}
+                    </button>
+                </form>
+                {% endif %}
+                <form method="post" action="/watchlist/{{ item.id }}/clickup-toggle">
+                    <input type="hidden" name="redirect_to" value="/watchlist?item_type={{ selected_item_type }}&change_state={{ selected_change_state }}{% if clickup_lists_loaded %}&load_clickup_lists=1{% endif %}">
+                    <button class="button" type="submit">{{ "Pause ClickUp sync" if item.send_to_clickup else "Resume ClickUp sync" }}</button>
+                </form>
+                <form method="post" action="/watchlist/toggle">
+                    <input type="hidden" name="subject_type" value="{{ item.subject_type }}">
+                    <input type="hidden" name="subject_key" value="{{ item.subject_key }}">
+                    <input type="hidden" name="title" value="{{ item.title }}">
+                    <input type="hidden" name="detail_url" value="{{ item.detail_url }}">
+                    <input type="hidden" name="redirect_to" value="/watchlist?item_type={{ selected_item_type }}&change_state={{ selected_change_state }}{% if clickup_lists_loaded %}&load_clickup_lists=1{% endif %}">
+                    <button class="button" type="submit">Remove</button>
+                </form>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="detail-summary">Nothing is on the watchlist yet. Add a page, query, or page pair from one of the detail screens to start tracking it.</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel report-hero">
+    <div class="split">
+        <div class="hero-stack">
+            <p class="eyebrow">Execution queue</p>
+            <h1>Opportunity queue</h1>
+            <p class="detail-summary">One place to review the most urgent decline and cannibalization work. This queue prioritizes unresolved, high-signal items so the team can move straight into action.</p>
+        </div>
+        <div class="hero-actions">
+            <a class="button" href="/weekly-summary">Weekly summary</a>
+            <a class="button" href="/watchlist">Watchlist</a>
+        </div>
+    </div>
+    <form class="filters" method="get">
+        <label>Type
+            <select name="item_type">
+                <option value="all" {% if selected_item_type == 'all' %}selected{% endif %}>All</option>
+                <option value="decline" {% if selected_item_type == 'decline' %}selected{% endif %}>Declines</option>
+                <option value="cannibalization" {% if selected_item_type == 'cannibalization' %}selected{% endif %}>Cannibalization</option>
+            </select>
+        </label>
+        <label>Status
+            <select name="status">
+                <option value="open" {% if selected_status == 'open' %}selected{% endif %}>Open only</option>
+                <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All</option>
+                {% for option in status_options %}
+                <option value="{{ option }}" {% if selected_status == option %}selected{% endif %}>{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="button primary" type="submit">Apply</button>
+    </form>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card"><span>Total items</span><strong>{{ summary.total_items }}</strong></div>
+    <div class="stat-card"><span>Decline items</span><strong>{{ summary.decline_items }}</strong></div>
+    <div class="stat-card"><span>Cannibalization items</span><strong>{{ summary.cannibalization_items }}</strong></div>
+    <div class="stat-card"><span>Open items</span><strong>{{ summary.open_items }}</strong></div>
+</section>
+
+<section class="panel queue-panel">
+    {% if items %}
+    <div class="opportunity-list">
+        {% for item in items %}
+        <article class="opportunity-card premium-opportunity-card">
+            <div class="split">
+                <div>
+                    <div class="opportunity-meta">
+                        <span class="pill">{{ item.item_type|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ item.status|replace('_', ' ')|title }}</span>
+                        <span class="pill">{{ item.confidence|title if item.confidence else 'Medium' }}</span>
+                        <span class="pill">{{ item.effort_level|title if item.effort_level else 'Medium' }} effort</span>
+                    </div>
+                    <h2 class="opportunity-title"><a href="{{ item.detail_url }}">{{ item.title }}</a></h2>
+                    <p class="subhead">{{ item.subtitle }}</p>
+                </div>
+                <div class="opportunity-score">
+                    <span>Priority score</span>
+                    <strong>{{ item.score }}</strong>
+                </div>
+            </div>
+            <p class="detail-summary">{{ item.summary }}</p>
+            <ul class="detail-list">
+                {% for stat in item.stats %}
+                <li>{{ stat }}</li>
+                {% endfor %}
+            </ul>
+            {% if item.decision_status %}
+            <p class="table-legend"><strong>Current decision:</strong> {{ item.decision_status|replace('_', ' ')|title }}</p>
+            {% endif %}
+            {% if item.note_text %}
+            <p class="table-legend"><strong>Team note:</strong> {{ item.note_text }}</p>
+            {% endif %}
+            <div class="actions">
+                <a class="button primary" href="{{ item.detail_url }}">Open item</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="detail-summary">No opportunities match the current filters.</p>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="hero">
+    <div>
+        <h1>Compare long-term and recent organic page declines.</h1>
+        <p>Connect Search Console and GA4, sync page-level daily metrics, and rank losses by annual impact first.</p>
+        <div class="actions">
+            {% if settings.oauth_enabled %}
+            <a class="button primary" href="/auth/google/start">Connect with Google</a>
+            {% endif %}
+            <a class="button" href="/setup">Open setup</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

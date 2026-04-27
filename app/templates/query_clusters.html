@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel report-hero">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Topic grouping</p>
+            <h1>Query clusters</h1>
+            <p class="detail-summary">Group similar cannibalization queries into broader topics so teams can work at the intent level instead of one keyword at a time.</p>
+        </div>
+        <a class="button" href="/cannibalization">Back to cannibalization</a>
+    </div>
+    <form class="filters" method="get">
+        <label>Lens
+            <select name="lens">
+                <option value="recent" {% if selected_lens == 'recent' %}selected{% endif %}>Recent 90 days</option>
+                <option value="annual" {% if selected_lens == 'annual' %}selected{% endif %}>Trailing 365 days</option>
+            </select>
+        </label>
+        <label>Contains
+            <input type="text" name="include_terms" value="{{ include_terms }}" placeholder="rv, warranty">
+        </label>
+        <label>Does not contain
+            <input type="text" name="exclude_terms" value="{{ exclude_terms }}" placeholder="south, southeast">
+        </label>
+        <button class="button primary" type="submit">Apply</button>
+    </form>
+</section>
+
+<section class="panel report-table-panel">
+    {% if anchor_date %}
+    <p class="table-legend">Showing <strong>{{ clusters|length }}</strong> clusters using data through <strong>{{ anchor_date }}</strong>.</p>
+    {% endif %}
+    {% if clusters %}
+    <div class="table-wrap">
+        <table class="declines-table">
+            <thead>
+                <tr>
+                    <th>Cluster</th>
+                    <th>Queries</th>
+                    <th>Total clicks</th>
+                    <th>Pages</th>
+                    <th>Top queries</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cluster in clusters %}
+                <tr>
+                    <td class="page-col"><strong>{{ cluster.label }}</strong></td>
+                    <td>{{ cluster.query_count }}</td>
+                    <td>{{ cluster.total_clicks|num }}</td>
+                    <td>{{ cluster.page_count }}</td>
+                    <td>{{ cluster.top_queries|join(', ') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="detail-summary">No query clusters were found for the current lens and filters.</p>
+    {% endif %}
+</section>
+{% endblock %}

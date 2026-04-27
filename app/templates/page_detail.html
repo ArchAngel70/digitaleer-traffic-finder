@@ -1,0 +1,355 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel detail-hero">
+    <p class="eyebrow">Page investigation</p>
+    <h1 class="page-title">{{ page_key }}</h1>
+    {% if summary %}
+    <p class="detail-summary">This page view combines annual erosion, recent acceleration, query-level losses, and support signals from Search Console so the team can move from diagnosis to action quickly.</p>
+    <div class="hero-meta">
+        <span class="pill hero-pill">{{ summary.decline_type|decline_type_label }}</span>
+        <span class="pill hero-pill">{{ summary.diagnosis_label }}</span>
+    </div>
+    <div class="hero-actions">
+        <form method="post" action="/watchlist/toggle">
+            <input type="hidden" name="subject_type" value="page">
+            <input type="hidden" name="subject_key" value="{{ page_key }}">
+            <input type="hidden" name="title" value="{{ page_key }}">
+            <input type="hidden" name="detail_url" value="/pages{{ page_key }}">
+            <input type="hidden" name="redirect_to" value="/pages{{ page_key }}">
+            <button class="button" type="submit">{{ "Remove from watchlist" if watchlist_item else "Add to watchlist" }}</button>
+        </form>
+        <a class="button" href="/watchlist">Open watchlist</a>
+    </div>
+    {% endif %}
+    {% if summary %}
+    <div class="signal-grid">
+        <article class="signal-tile">
+            <span>Long-term decline</span>
+            <strong>{{ '%.1f'|format(summary.annual_sessions.change_pct or 0) }}%</strong>
+        </article>
+        <article class="signal-tile">
+            <span>Recent decline</span>
+            <strong>{{ '%.1f'|format(summary.recent_sessions.change_pct or 0) }}%</strong>
+        </article>
+        <article class="signal-tile signal-tile-copy">
+            <span>Likely cause</span>
+            <strong>{{ summary.diagnosis_label }}</strong>
+        </article>
+        <article class="signal-tile signal-tile-copy">
+            <span>Decline type</span>
+            <strong>{{ summary.decline_type|decline_type_label }}</strong>
+        </article>
+        <article class="signal-tile signal-tile-copy">
+            <span>Confidence</span>
+            <strong>{{ summary.confidence_label|title }}</strong>
+        </article>
+        <article class="signal-tile signal-tile-copy">
+            <span>Primary recommendation</span>
+            <strong>{{ summary.primary_recommendation }}</strong>
+        </article>
+    </div>
+    {% endif %}
+</section>
+
+{% if summary %}
+<section class="grid two">
+    <section class="panel">
+        <p class="eyebrow">Interpretation</p>
+        <h2>Why this page is declining</h2>
+        <p class="detail-summary">{{ summary.explanation_summary }}</p>
+        <ul class="detail-list">
+            {% for factor in summary.contributing_factors %}
+            <li>{{ factor }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    <section class="panel">
+        <p class="eyebrow">Action plan</p>
+        <h2>Recommended next steps</h2>
+        <p class="table-legend"><strong>Recovery potential:</strong> {{ summary.recovery_potential }}</p>
+        <ul class="detail-list">
+            {% for action in summary.recommended_actions %}
+            <li>{{ action }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header">
+        <div>
+            <p class="eyebrow">Team workflow</p>
+            <h2>Decision notes</h2>
+        </div>
+    </div>
+    <form class="filters vertical-filters" method="post" action="/workflow-notes">
+        <input type="hidden" name="subject_type" value="page">
+        <input type="hidden" name="subject_key" value="{{ page_key }}">
+        <input type="hidden" name="redirect_to" value="/pages{{ page_key }}">
+        <label>Decision
+            <select name="decision_status">
+                <option value="">None</option>
+                {% for option in decision_status_options %}
+                <option value="{{ option }}" {% if workflow_note and workflow_note.decision_status == option %}selected{% endif %}>{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Workflow stage
+            <select name="task_stage">
+                <option value="">None</option>
+                {% for option in task_stage_options %}
+                <option value="{{ option }}" {% if workflow_note and workflow_note.task_stage == option %}selected{% endif %}>{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Notes
+            <textarea name="note_text" rows="4" placeholder="What did the team decide to do with this page?">{{ workflow_note.note_text if workflow_note and workflow_note.note_text else '' }}</textarea>
+        </label>
+        <button class="button primary" type="submit">Save note</button>
+    </form>
+</section>
+
+<section class="grid two">
+    <section class="panel insight-panel">
+        <p class="eyebrow">Brand segmentation</p>
+        <h2>Brand vs non-brand loss</h2>
+        <p class="table-legend"><strong>Brand terms:</strong> {{ brand_terms|join(', ') if brand_terms else 'None inferred yet' }}</p>
+        {% if query_segment_summary %}
+        <div class="summary-rail insight-rail">
+            <article class="summary-chip">
+                <span>Brand queries</span>
+                <strong>{{ query_segment_summary.brand.queries|int }}</strong>
+                <small>{{ query_segment_summary.brand.annual_loss|int }} annual click loss</small>
+            </article>
+            <article class="summary-chip">
+                <span>Non-brand queries</span>
+                <strong>{{ query_segment_summary.non_brand.queries|int }}</strong>
+                <small>{{ query_segment_summary.non_brand.annual_loss|int }} annual click loss</small>
+            </article>
+        </div>
+        {% else %}
+        <p class="detail-summary">No query segmentation is available yet for this page.</p>
+        {% endif %}
+    </section>
+    <section class="panel insight-panel">
+        <p class="eyebrow">Recovery tracking</p>
+        <h2>Latest change impact</h2>
+        {% if annotation_impact %}
+        <ul class="detail-list impact-list">
+            <li>Latest change: {{ annotation_impact.latest_annotation.change_type.replace('_', ' ')|title }} on {{ annotation_impact.latest_annotation.effective_date }}</li>
+            <li>Sessions 28 days before/after: {{ annotation_impact.before_sessions|num }} / {{ annotation_impact.after_sessions|num }} ({{ annotation_impact.session_change_pct|pct }})</li>
+            <li>Clicks 28 days before/after: {{ annotation_impact.before_clicks|num }} / {{ annotation_impact.after_clicks|num }} ({{ annotation_impact.click_change_pct|pct }})</li>
+        </ul>
+        {% else %}
+        <p class="detail-summary">Add change annotations to start comparing performance before and after page updates.</p>
+        {% endif %}
+    </section>
+</section>
+
+<section class="panel annotation-panel">
+    <div class="panel-header">
+        <div>
+            <p class="eyebrow">Change log</p>
+            <h2>Page annotations</h2>
+        </div>
+    </div>
+    <form class="filters vertical-filters" method="post" action="/change-annotations">
+        <input type="hidden" name="subject_type" value="page">
+        <input type="hidden" name="subject_key" value="{{ page_key }}">
+        <input type="hidden" name="redirect_to" value="/pages{{ page_key }}">
+        <label>Change type
+            <select name="change_type">
+                {% for option in change_type_options %}
+                <option value="{{ option }}">{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Effective date
+            <input type="date" name="effective_date" required>
+        </label>
+        <label>Notes
+            <textarea name="details" rows="3" placeholder="What changed on this page?"></textarea>
+        </label>
+        <button class="button primary" type="submit">Add annotation</button>
+    </form>
+    {% if change_annotations %}
+    <div class="stack-list annotation-list">
+        {% for item in change_annotations[:6] %}
+        <div class="saved-view-row annotation-row">
+            <div>
+                <strong>{{ item.change_type.replace('_', ' ')|title }}</strong>
+                <div class="saved-view-meta">
+                    <span>{{ item.effective_date }}</span>
+                    {% if item.details %}<span>{{ item.details }}</span>{% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+<section class="panel bucket-panel">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Query opportunity buckets</p>
+            <h2>Best recovery angles</h2>
+        </div>
+    </div>
+    {% if query_buckets %}
+    <div class="grid two bucket-grid">
+        <section class="bucket-column">
+            <h3>Biggest losses</h3>
+            <ul class="detail-list">
+                {% for item in query_buckets.biggest_losses %}
+                <li>{{ item.query }} — {{ item.annual_click_loss|num }} annual click loss</li>
+                {% endfor %}
+            </ul>
+            <h3>Easiest recovery</h3>
+            <ul class="detail-list">
+                {% for item in query_buckets.easiest_recovery %}
+                <li>{{ item.query }} — {{ item.annual_impressions_comparison|num }} comparison impressions, {{ item.position_delta and ('%.1f'|format(item.position_delta)) or 'n/a' }} position change</li>
+                {% endfor %}
+            </ul>
+        </section>
+        <section class="bucket-column">
+            <h3>CTR opportunities</h3>
+            <ul class="detail-list">
+                {% for item in query_buckets.ctr_opportunities %}
+                <li>{{ item.query }} — clicks {{ item.annual_click_change_pct|pct }}, impressions {{ item.annual_impression_change_pct|pct }}</li>
+                {% endfor %}
+            </ul>
+            <h3>Position losses</h3>
+            <ul class="detail-list">
+                {% for item in query_buckets.position_losses %}
+                <li>{{ item.query }} — {{ item.position_delta and ('%.1f'|format(item.position_delta)) or 'n/a' }} position decline</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+    {% endif %}
+</section>
+
+<section class="panel">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Query loss analysis</p>
+            <h2>Top losing queries</h2>
+            <p class="table-legend">These are the search terms contributing the most click loss for this page, using the same annual and recent comparison windows as the rest of the app.</p>
+        </div>
+        {% if total_query_count %}
+        <form method="get" class="inline-controls">
+            <label class="inline-select-label">
+                Show
+                <select name="query_limit" onchange="this.form.submit()">
+                    {% for option in query_limit_options %}
+                    <option value="{{ option }}" {% if option == query_limit %}selected{% endif %}>
+                        {% if option == "all" %}All{% else %}{{ option }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+                queries
+            </label>
+        </form>
+        {% endif %}
+    </div>
+    {% if top_queries %}
+    <p class="table-legend">
+        Showing <strong>{{ top_queries|length }}</strong> of <strong>{{ total_query_count }}</strong> losing queries for this page.
+    </p>
+    <div class="table-wrap">
+        <table class="declines-table query-table">
+            <thead>
+                <tr>
+                    <th>Query</th>
+                    <th>Annual clicks</th>
+                    <th>Annual loss</th>
+                    <th>Recent clicks</th>
+                    <th>Recent loss</th>
+                    <th>Annual impressions</th>
+                    <th>Position change</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for query in top_queries %}
+                <tr>
+                    <td class="page-col"><strong>{{ query.query }}</strong></td>
+                    <td class="metric-cell">
+                        <span class="metric-pair">{{ query.annual_clicks_current|num }} / {{ query.annual_clicks_comparison|num }}</span>
+                        <span class="metric-change">{{ query.annual_click_change_pct|pct }}</span>
+                    </td>
+                    <td>{{ query.annual_click_loss|num }}</td>
+                    <td class="metric-cell">
+                        <span class="metric-pair">{{ query.recent_clicks_current|num }} / {{ query.recent_clicks_comparison|num }}</span>
+                        <span class="metric-change">{{ query.recent_click_change_pct|pct }}</span>
+                    </td>
+                    <td>{{ query.recent_click_loss|num }}</td>
+                    <td class="metric-cell">
+                        <span class="metric-pair">{{ query.annual_impressions_current|num }} / {{ query.annual_impressions_comparison|num }}</span>
+                        <span class="metric-change">{{ query.annual_impression_change_pct|pct }}</span>
+                    </td>
+                    <td>
+                        {% if query.position_delta is not none %}
+                        {{ "%.1f"|format(query.position_delta) }}
+                        {% else %}
+                        n/a
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="detail-summary">No query-level losses are available yet for this page. Run an initial sync to load the historical Search Console query data needed for this section.</p>
+    {% endif %}
+</section>
+
+<section class="grid two">
+    <div class="panel chart-card">
+        <div class="panel-header">
+            <div>
+                <p class="eyebrow">GA4</p>
+                <h2>Daily organic sessions</h2>
+            </div>
+        </div>
+        <div class="chart-shell">
+            <canvas id="sessions-chart" data-series='{{ chart_data|safe }}'></canvas>
+        </div>
+    </div>
+    <div class="panel chart-card">
+        <div class="panel-header">
+            <div>
+                <p class="eyebrow">Search Console</p>
+                <h2>Daily clicks</h2>
+            </div>
+        </div>
+        <div class="chart-shell">
+            <canvas id="clicks-chart" data-series='{{ chart_data|safe }}'></canvas>
+        </div>
+    </div>
+    <div class="panel chart-card">
+        <div class="panel-header">
+            <div>
+                <p class="eyebrow">Search Console</p>
+                <h2>Daily impressions</h2>
+            </div>
+        </div>
+        <div class="chart-shell">
+            <canvas id="impressions-chart" data-series='{{ chart_data|safe }}'></canvas>
+        </div>
+    </div>
+    <div class="panel chart-card">
+        <div class="panel-header">
+            <div>
+                <p class="eyebrow">Ranking signal</p>
+                <h2>Average position</h2>
+            </div>
+        </div>
+        <div class="chart-shell">
+            <canvas id="position-chart" data-series='{{ chart_data|safe }}'></canvas>
+        </div>
+    </div>
+</section>
+{% endblock %}

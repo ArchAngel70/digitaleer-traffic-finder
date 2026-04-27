@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <div class="split">
+        <div>
+            <p class="subhead"><a href="/cannibalization?lens={{ selected_lens }}">Back to cannibalization report</a></p>
+            <h1 class="page-title">{{ query }}</h1>
+            <p>This view shows how the selected query is split across competing pages during the {{ 'last 90 days' if selected_lens == 'recent' else 'last 365 days' }}.</p>
+        </div>
+        <div class="actions">
+            <div class="pill">{{ detail.record.page_count }} competing pages</div>
+            <form method="post" action="/watchlist/toggle">
+                <input type="hidden" name="subject_type" value="cannibalization_query">
+                <input type="hidden" name="subject_key" value="{{ query }}">
+                <input type="hidden" name="title" value="{{ query }}">
+                <input type="hidden" name="detail_url" value="/cannibalization/query?query={{ query|quote_query }}&lens={{ selected_lens }}">
+                <input type="hidden" name="redirect_to" value="/cannibalization/query?query={{ query|quote_query }}&lens={{ selected_lens }}">
+                <button class="button" type="submit">{{ "Remove from watchlist" if watchlist_item else "Add to watchlist" }}</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card"><span>Risk score</span><strong>{{ detail.record.risk_score }}</strong></div>
+    <div class="stat-card"><span>Total clicks</span><strong>{{ detail.record.total_clicks|num }}</strong></div>
+    <div class="stat-card"><span>Leading page share</span><strong>{{ detail.record.dominant_share_pct|share }}</strong></div>
+    <div class="stat-card"><span>Segment</span><strong>{{ query_segment.replace('_', ' ')|title }}</strong></div>
+</section>
+
+<section class="grid two">
+    <section class="panel">
+        <h2>Window summary</h2>
+        <ul class="detail-list">
+            <li>Lens: {{ 'Recent 90 days' if selected_lens == 'recent' else 'Trailing 365 days' }}</li>
+            <li>Date range: {{ detail.start_date }} to {{ detail.end_date }}</li>
+            <li>Leading page: <a href="/pages{{ detail.record.dominant_page }}">{{ detail.record.dominant_page }}</a></li>
+            <li>Total impressions: {{ detail.record.total_impressions|num }}</li>
+        </ul>
+    </section>
+    <section class="panel">
+        <h2>Interpretation</h2>
+        <p class="detail-summary">This query is a cannibalization candidate because multiple pages earned clicks in the same period. If no single page clearly owns the majority of clicks, Google may be splitting visibility between similar URLs.</p>
+    </section>
+</section>
+
+<section class="panel">
+    <h2>Decision notes</h2>
+    <form class="filters vertical-filters" method="post" action="/workflow-notes">
+        <input type="hidden" name="subject_type" value="cannibalization_query">
+        <input type="hidden" name="subject_key" value="{{ query }}">
+        <input type="hidden" name="redirect_to" value="/cannibalization/query?query={{ query|quote_query }}&lens={{ selected_lens }}">
+        <label>Decision
+            <select name="decision_status">
+                <option value="">None</option>
+                {% for option in decision_status_options %}
+                <option value="{{ option }}" {% if workflow_note and workflow_note.decision_status == option %}selected{% endif %}>{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Workflow stage
+            <select name="task_stage">
+                <option value="">None</option>
+                {% for option in task_stage_options %}
+                <option value="{{ option }}" {% if workflow_note and workflow_note.task_stage == option %}selected{% endif %}>{{ option.replace('_', ' ').title() }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Notes
+            <textarea name="note_text" rows="4" placeholder="What should the team do about this cannibalized query?">{{ workflow_note.note_text if workflow_note and workflow_note.note_text else '' }}</textarea>
+        </label>
+        <button class="button primary" type="submit">Save note</button>
+    </form>
+</section>
+
+<section class="panel">
+    <h2>Daily clicks by page</h2>
+    <p class="table-legend">This chart compares the top competing pages for the selected query across the current analysis window.</p>
+    <canvas id="cannibalization-query-chart" data-series='{{ chart_data|safe }}'></canvas>
+</section>
+
+<section class="panel">
+    <h2>Competing pages</h2>
+    <div class="table-wrap">
+        <table class="declines-table">
+            <thead>
+                <tr>
+                    <th>Page</th>
+                    <th>Clicks</th>
+                    <th>Share</th>
+                    <th>Impressions</th>
+                    <th>Average position</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for page in detail.record.pages %}
+                <tr>
+                    <td class="page-col"><a href="/pages{{ page.page_key }}">{{ page.page_key }}</a></td>
+                    <td>{{ page.clicks|num }}</td>
+                    <td>{{ page.share_pct|share }}</td>
+                    <td>{{ page.impressions|num }}</td>
+                    <td>{% if page.avg_position is not none %}{{ "%.1f"|format(page.avg_position) }}{% else %}n/a{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

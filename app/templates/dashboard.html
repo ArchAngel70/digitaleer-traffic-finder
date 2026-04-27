@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel dashboard-hero">
+    <div class="split">
+        <div class="hero-stack">
+            <p class="eyebrow">Signal cockpit</p>
+            <h1>{{ connection.name }}</h1>
+            <p class="detail-summary">A live readout of page-level organic erosion across Search Console and GA4, weighted toward annual loss first and recent acceleration second.</p>
+            <div class="hero-meta">
+                <span class="pill">GSC: {{ connection.gsc_property_label }}</span>
+                <span class="pill">GA4: {{ connection.ga4_property_label or connection.ga4_property_id }}</span>
+            </div>
+        </div>
+        <div class="hero-actions">
+            <form method="post" action="/property-connections/{{ connection.id }}/incremental-sync">
+                <button class="button primary" type="submit">Run incremental sync</button>
+            </form>
+            <a class="button" href="/opportunities">Open opportunity queue</a>
+        </div>
+    </div>
+    {% if notice %}
+    <p class="status-note">{{ notice }}</p>
+    {% endif %}
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card"><span>Total declining pages</span><strong>{{ summary.total_pages }}</strong></div>
+    <div class="stat-card"><span>Estimated annual session loss</span><strong>{{ summary.annual_session_loss|int }}</strong></div>
+    <div class="stat-card"><span>Estimated annual click loss</span><strong>{{ summary.annual_click_loss|int }}</strong></div>
+    <div class="stat-card"><span>Long-term declines</span><strong>{{ summary.long_term_count }}</strong></div>
+    <div class="stat-card"><span>Recent declines</span><strong>{{ summary.recent_count }}</strong></div>
+    <div class="stat-card"><span>Both</span><strong>{{ summary.both_count }}</strong></div>
+</section>
+
+<section class="grid two">
+    <section class="panel">
+        <div class="panel-header">
+            <div>
+                <p class="eyebrow">Annual-first lens</p>
+                <h2>Sitewide summary</h2>
+            </div>
+        </div>
+        {% if sitewide %}
+        <div class="summary-rail">
+            <article class="summary-chip">
+                <span>Trailing 365-day sessions</span>
+                <strong>{{ sitewide.annual_sessions.current|int }} / {{ sitewide.annual_sessions.baseline|int }}</strong>
+                <small>{{ '%.1f'|format(sitewide.annual_sessions.change_pct or 0) }}%</small>
+            </article>
+            <article class="summary-chip">
+                <span>Rolling 90-day sessions</span>
+                <strong>{{ sitewide.recent_sessions.current|int }} / {{ sitewide.recent_sessions.baseline|int }}</strong>
+                <small>{{ '%.1f'|format(sitewide.recent_sessions.change_pct or 0) }}%</small>
+            </article>
+            <article class="summary-chip">
+                <span>Trailing 365-day clicks</span>
+                <strong>{{ sitewide.annual_clicks.current|int }} / {{ sitewide.annual_clicks.baseline|int }}</strong>
+                <small>{{ '%.1f'|format(sitewide.annual_clicks.change_pct or 0) }}%</small>
+            </article>
+            <article class="summary-chip">
+                <span>Rolling 90-day clicks</span>
+                <strong>{{ sitewide.recent_clicks.current|int }} / {{ sitewide.recent_clicks.baseline|int }}</strong>
+                <small>{{ '%.1f'|format(sitewide.recent_clicks.change_pct or 0) }}%</small>
+            </article>
+        </div>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <div class="split">
+            <div>
+                <p class="eyebrow">Pipeline state</p>
+                <h2>Sync status</h2>
+            </div>
+            {% if summary.latest_sync and summary.latest_sync.status == "running" %}
+            <form method="post" action="/property-connections/{{ connection.id }}/reset-sync">
+                <button class="button" type="submit">Reset stuck sync</button>
+            </form>
+            {% endif %}
+        </div>
+        {% if summary.latest_sync %}
+        <div class="sync-grid">
+            <article class="sync-item">
+                <span>Status</span>
+                <strong>{{ summary.latest_sync.status }}</strong>
+            </article>
+            <article class="sync-item">
+                <span>Started</span>
+                <strong>{{ summary.latest_sync.started_at }}</strong>
+            </article>
+            <article class="sync-item">
+                <span>Finished</span>
+                <strong>{{ summary.latest_sync.finished_at or 'Still running' }}</strong>
+            </article>
+            <article class="sync-item">
+                <span>Records processed</span>
+                <strong>{{ summary.latest_sync.records_processed }}</strong>
+            </article>
+        </div>
+        <div class="signal-list">
+            <div><span>Message</span><strong>{{ summary.latest_sync.message or 'None' }}</strong></div>
+            <div><span>Error</span><strong>{{ summary.latest_sync.error or 'None' }}</strong></div>
+        </div>
+        {% if summary.latest_sync.status == "running" %}
+        <p class="status-note">Initial syncs can take several minutes because the app pulls page-level and query-level historical data before recomputing declines.</p>
+        <script>
+            window.setTimeout(function () {
+                window.location.reload();
+            }, 5000);
+        </script>
+        {% endif %}
+        {% else %}
+        <p>No syncs yet.</p>
+        {% endif %}
+    </section>
+</section>
+
+<section class="panel">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Brand segmentation</p>
+            <h2>Brand terms</h2>
+            <p class="table-legend">These terms help the app separate branded and non-brand query behavior in page investigations and executive reporting.</p>
+        </div>
+    </div>
+    <form class="filters vertical-filters" method="post" action="/property-connections/{{ connection.id }}/brand-terms">
+        <input type="hidden" name="redirect_to" value="/dashboard">
+        <label>Brand terms
+            <input type="text" name="brand_terms" value="{{ connection.brand_terms or brand_terms|join(', ') }}" placeholder="brand, product, company name">
+        </label>
+        <button class="button primary" type="submit">Save brand terms</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Highest urgency</p>
+            <h2>Top affected pages</h2>
+            <p class="table-legend">These pages are rising to the top because annual loss and supporting search signals agree they deserve attention first.</p>
+        </div>
+        <div class="actions"><a class="button" href="/opportunities">Opportunity queue</a><a class="button" href="/declines">View all</a></div>
+    </div>
+    <div class="table-wrap">
+    <table>
+        <thead><tr><th>Page</th><th>Annual session change</th><th>Annual click change</th><th>Decline type</th><th>Diagnosis</th></tr></thead>
+        <tbody>
+        {% for item in summary.top_pages %}
+        <tr>
+            <td><a href="/pages{{ item.page_key }}">{{ item.page_key }}</a></td>
+            <td>{{ '%.1f'|format(item.annual_sessions.change_pct or 0) }}%</td>
+            <td>{{ '%.1f'|format(item.annual_clicks.change_pct or 0) }}%</td>
+            <td><span class="pill">{{ item.decline_type|decline_type_label }}</span></td>
+            <td>{{ item.diagnosis_label }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</section>
+{% endblock %}

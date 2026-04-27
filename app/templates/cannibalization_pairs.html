@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel report-hero">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Pair analysis</p>
+            <h1>Page-pair cannibalization</h1>
+            <p class="detail-summary">See which two URLs overlap on the most cannibalized queries so consolidation and differentiation decisions are easier to make.</p>
+        </div>
+        <div class="actions">
+            <a class="button" href="/cannibalization">Query report</a>
+            <a class="button" href="/query-clusters?lens={{ selected_lens }}&include_terms={{ include_terms|quote_query }}&exclude_terms={{ exclude_terms|quote_query }}">Query clusters</a>
+        </div>
+    </div>
+    <form class="filters" method="get">
+        <label>Lens
+            <select name="lens">
+                <option value="recent" {% if selected_lens == 'recent' %}selected{% endif %}>Recent 90 days</option>
+                <option value="annual" {% if selected_lens == 'annual' %}selected{% endif %}>Trailing 365 days</option>
+            </select>
+        </label>
+        <label>Contains
+            <input type="text" name="include_terms" value="{{ include_terms }}" placeholder="rv, warranty">
+        </label>
+        <label>Does not contain
+            <input type="text" name="exclude_terms" value="{{ exclude_terms }}" placeholder="south, southeast">
+        </label>
+        <button class="button primary" type="submit">Apply</button>
+    </form>
+</section>
+
+<section class="panel report-table-panel">
+    {% if anchor_date %}
+    <p class="table-legend">Showing <strong>{{ pairs|length }}</strong> overlapping page pairs using data through <strong>{{ anchor_date }}</strong>.</p>
+    {% endif %}
+    {% if pairs %}
+    <div class="table-wrap">
+        <table class="declines-table cannibalization-table">
+            <thead>
+                <tr>
+                    <th>Page A</th>
+                    <th>Page B</th>
+                    <th>Shared queries</th>
+                    <th>Shared clicks</th>
+                    <th>Average risk</th>
+                    <th>Top shared queries</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pair in pairs %}
+                <tr>
+                    <td class="page-col"><a href="/pages{{ pair.page_a }}">{{ pair.page_a }}</a></td>
+                    <td class="page-col"><a href="/pages{{ pair.page_b }}">{{ pair.page_b }}</a></td>
+                    <td>{{ pair.shared_query_count }}</td>
+                    <td>{{ pair.shared_clicks|num }}</td>
+                    <td>{{ pair.avg_risk_score }}</td>
+                    <td>
+                        <div class="stack-list compact-stack">
+                            <a href="/cannibalization/pairs/detail?page_a={{ pair.page_a|quote_query }}&page_b={{ pair.page_b|quote_query }}&lens={{ selected_lens }}">{{ pair.top_queries|join(', ') }}</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="detail-summary">No page pairs matched the current filters.</p>
+    {% endif %}
+</section>
+{% endblock %}

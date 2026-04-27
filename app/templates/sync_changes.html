@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <h1>Sync-to-sync changes</h1>
+    <p>Compare the last two completed syncs to see what is new, what resolved, and what got worse.</p>
+</section>
+
+{% if change_summary %}
+<section class="grid two">
+    <section class="panel">
+        <h2>New declines</h2>
+        {% if change_summary.new_declines %}
+        <ul class="detail-list">
+            {% for item in change_summary.new_declines %}
+            <li><a href="/pages{{ item.page_key }}">{{ item.page_key }}</a> — {{ item.diagnosis_label }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="detail-summary">No new declines between the last two syncs.</p>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <h2>Resolved declines</h2>
+        {% if change_summary.resolved_declines %}
+        <ul class="detail-list">
+            {% for item in change_summary.resolved_declines %}
+            <li>{{ item.page_key }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="detail-summary">No resolved declines between the last two syncs.</p>
+        {% endif %}
+    </section>
+</section>
+
+<section class="grid two">
+    <section class="panel">
+        <h2>Worsened declines</h2>
+        {% if change_summary.worsened_declines %}
+        <ul class="detail-list">
+            {% for item in change_summary.worsened_declines %}
+            <li><a href="/pages{{ item.page_key }}">{{ item.page_key }}</a> — score {{ item.severity_score }}</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="detail-summary">No declines worsened materially between the last two syncs.</p>
+        {% endif %}
+    </section>
+    <section class="panel">
+        <h2>New cannibalization queries</h2>
+        {% if change_summary.new_cannibalization %}
+        <ul class="detail-list">
+            {% for item in change_summary.new_cannibalization %}
+            <li><a href="/cannibalization/query?query={{ item.query|quote_query }}&lens={{ item.lens }}">{{ item.query }}</a> — {{ item.page_count }} pages</li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="detail-summary">No new cannibalization candidates appeared between the last two syncs.</p>
+        {% endif %}
+    </section>
+</section>
+{% else %}
+<section class="panel">
+    <p class="detail-summary">This page needs at least two completed syncs before it can compare change over time.</p>
+</section>
+{% endif %}
+{% endblock %}

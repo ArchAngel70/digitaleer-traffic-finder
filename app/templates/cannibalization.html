@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel report-hero">
+    <div class="split">
+        <div>
+            <p class="eyebrow">Overlap report</p>
+            <h1>Keyword cannibalization</h1>
+            <p class="detail-summary">Find queries where multiple pages from the same site are competing for attention in Google Search. This report uses your synced Search Console query data and highlights the queries with the strongest overlap.</p>
+        </div>
+        <div class="actions">
+            <a class="button" href="/cannibalization/pairs?lens={{ selected_lens }}&include_terms={{ include_terms|quote_query }}&exclude_terms={{ exclude_terms|quote_query }}">Page pairs</a>
+            <a class="button" href="/query-clusters?lens={{ selected_lens }}&include_terms={{ include_terms|quote_query }}&exclude_terms={{ exclude_terms|quote_query }}">Query clusters</a>
+        </div>
+    </div>
+    <form class="filters" method="get">
+        <label>Lens
+            <select name="lens">
+                <option value="recent" {% if selected_lens == 'recent' %}selected{% endif %}>Recent 90 days</option>
+                <option value="annual" {% if selected_lens == 'annual' %}selected{% endif %}>Trailing 365 days</option>
+            </select>
+        </label>
+        <label>Contains
+            <input type="text" name="include_terms" value="{{ include_terms }}" placeholder="rv, warranty">
+        </label>
+        <label>Does not contain
+            <input type="text" name="exclude_terms" value="{{ exclude_terms }}" placeholder="south, southeast">
+        </label>
+        <input type="hidden" name="limit" value="{{ selected_limit }}">
+        <button class="button primary" type="submit">Apply</button>
+        <a class="button" href="/cannibalization/export?lens={{ selected_lens }}&include_terms={{ include_terms|quote_query }}&exclude_terms={{ exclude_terms|quote_query }}">Export CSV</a>
+    </form>
+    <div class="view-toggle">
+        <span class="toggle-label">Show</span>
+        {% for option in limit_options %}
+        <a class="toggle-pill {% if selected_limit == option %}active{% endif %}" href="/cannibalization?lens={{ selected_lens }}&limit={{ option }}&include_terms={{ include_terms|quote_query }}&exclude_terms={{ exclude_terms|quote_query }}">
+            {% if option == "all" %}All{% else %}{{ option }}{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="grid two">
+    <section class="panel report-side-panel">
+        <h2>Save this view</h2>
+        <form class="filters vertical-filters" method="post" action="/cannibalization/saved-views">
+            <label>View name
+                <input type="text" name="name" placeholder="Brand terms" required>
+            </label>
+            <input type="hidden" name="lens" value="{{ selected_lens }}">
+            <input type="hidden" name="limit_value" value="{{ selected_limit }}">
+            <input type="hidden" name="include_terms" value="{{ include_terms }}">
+            <input type="hidden" name="exclude_terms" value="{{ exclude_terms }}">
+            <button class="button primary" type="submit">Save current filters</button>
+        </form>
+    </section>
+    <section class="panel report-side-panel">
+        <h2>Saved views</h2>
+        {% if saved_views %}
+        <div class="stack-list">
+            {% for saved_view in saved_views %}
+            <div class="saved-view-row">
+                <div>
+                    <strong>{{ saved_view.name }}</strong>
+                    <div class="saved-view-meta">
+                        <span>{{ saved_view.lens|title }}</span>
+                        {% if saved_view.include_terms %}<span>Contains: {{ saved_view.include_terms }}</span>{% endif %}
+                        {% if saved_view.exclude_terms %}<span>Exclude: {{ saved_view.exclude_terms }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="actions">
+                    <a class="button" href="/cannibalization?lens={{ saved_view.lens }}&limit={{ saved_view.limit_value or '50' }}&include_terms={{ (saved_view.include_terms or '')|quote_query }}&exclude_terms={{ (saved_view.exclude_terms or '')|quote_query }}">Open</a>
+                    <form method="post" action="/cannibalization/saved-views/{{ saved_view.id }}/delete">
+                        <button class="button" type="submit">Delete</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="detail-summary">No saved views yet.</p>
+        {% endif %}
+    </section>
+</section>
+
+<section class="panel report-table-panel">
+    <p class="table-legend">
+        <strong>How to read this table:</strong> Higher <strong>risk</strong> means the query has meaningful clicks spread across multiple pages instead of one clear winner. Review the strongest overlaps first, especially when the top page does not own most of the clicks.
+    </p>
+    {% if include_terms %}
+    <p class="table-legend">Only showing queries containing: <strong>{{ include_terms }}</strong></p>
+    {% endif %}
+    {% if exclude_terms %}
+    <p class="table-legend">Excluding queries containing: <strong>{{ exclude_terms }}</strong></p>
+    {% endif %}
+    {% if anchor_date %}
+    <p class="table-legend">Showing <strong>{{ records|length }}</strong> of <strong>{{ total_count }}</strong> overlapping queries using data through <strong>{{ anchor_date }}</strong>.</p>
+    {% endif %}
+    {% if records %}
+    <div class="table-wrap">
+        <table class="declines-table cannibalization-table">
+            <thead>
+                <tr>
+                    <th>Query</th>
+                    <th>Risk</th>
+                    <th>Total clicks</th>
+                    <th>Pages</th>
+                    <th>Leading page</th>
+                    <th>Main competitors</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in records %}
+                <tr>
+                    <td class="page-col"><a href="/cannibalization/query?query={{ item.query|quote_query }}&lens={{ selected_lens }}"><strong>{{ item.query }}</strong></a></td>
+                    <td><strong>{{ item.risk_score }}</strong></td>
+                    <td>{{ item.total_clicks|num }}</td>
+                    <td>
+                        <span class="pill">{{ item.page_count }} pages</span>
+                    </td>
+                    <td>
+                        <div class="cannibalization-page-card cannibalization-lead">
+                            <a href="/pages{{ item.dominant_page }}">{{ item.dominant_page }}</a>
+                            <div class="cannibalization-stats">
+                                <span>{{ item.pages[0].clicks|num }} clicks</span>
+                                <span>{{ item.dominant_share_pct|share }} share</span>
+                                {% if item.pages[0].avg_position is not none %}
+                                <span>Avg. position {{ "%.1f"|format(item.pages[0].avg_position) }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="stack-list compact-stack">
+                            {% for page in item.pages[1:4] %}
+                            <div class="stack-list-item cannibalization-page-card">
+                                <a href="/pages{{ page.page_key }}">{{ page.page_key }}</a>
+                                <div class="cannibalization-stats">
+                                    <span>{{ page.clicks|num }} clicks</span>
+                                    <span>{{ page.share_pct|share }} share</span>
+                                    {% if page.avg_position is not none %}
+                                    <span>Avg. position {{ "%.1f"|format(page.avg_position) }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% if item.page_count > 4 %}
+                        <details class="expand-list">
+                            <summary>Show all {{ item.page_count }} pages</summary>
+                            <div class="stack-list compact-stack">
+                                {% for page in item.pages %}
+                                <div class="stack-list-item cannibalization-page-card">
+                                    <a href="/pages{{ page.page_key }}">{{ page.page_key }}</a>
+                                    <div class="cannibalization-stats">
+                                        <span>{{ page.clicks|num }} clicks</span>
+                                        <span>{{ page.share_pct|share }} share</span>
+                                        {% if page.avg_position is not none %}
+                                        <span>Avg. position {{ "%.1f"|format(page.avg_position) }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </details>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="detail-summary">
+        No cannibalization candidates matched the current filters.
+        {% if include_terms or exclude_terms %}
+        Try loosening the <strong>Contains</strong> or <strong>Does not contain</strong> filters.
+        {% else %}
+        If this is unexpected, run an initial sync so the app has more query-level history to work with.
+        {% endif %}
+    </p>
+    {% endif %}
+</section>
+{% endblock %}

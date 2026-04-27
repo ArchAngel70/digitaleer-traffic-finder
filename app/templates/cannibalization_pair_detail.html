@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel">
+    <div class="split">
+        <div>
+            <p class="subhead"><a href="/cannibalization/pairs?lens={{ selected_lens }}">Back to page-pair report</a></p>
+            <h1>Page-pair drilldown</h1>
+            <p>These two pages are sharing the following cannibalized queries in the {{ 'recent 90-day' if selected_lens == 'recent' else 'trailing 365-day' }} lens.</p>
+        </div>
+        <form method="post" action="/watchlist/toggle">
+            <input type="hidden" name="subject_type" value="cannibalization_pair">
+            <input type="hidden" name="subject_key" value="{{ watch_subject_key }}">
+            <input type="hidden" name="title" value="{{ page_a }} vs {{ page_b }}">
+            <input type="hidden" name="detail_url" value="/cannibalization/pairs/detail?page_a={{ page_a|quote_query }}&page_b={{ page_b|quote_query }}&lens={{ selected_lens }}">
+            <input type="hidden" name="redirect_to" value="/cannibalization/pairs/detail?page_a={{ page_a|quote_query }}&page_b={{ page_b|quote_query }}&lens={{ selected_lens }}">
+            <button class="button" type="submit">{{ "Remove from watchlist" if watchlist_item else "Add to watchlist" }}</button>
+        </form>
+    </div>
+    <div class="grid two">
+        <div class="panel"><strong><a href="/pages{{ page_a }}">{{ page_a }}</a></strong></div>
+        <div class="panel"><strong><a href="/pages{{ page_b }}">{{ page_b }}</a></strong></div>
+    </div>
+</section>
+
+<section class="panel">
+    {% if anchor_date %}
+    <p class="table-legend">Showing <strong>{{ shared_records|length }}</strong> shared queries using data through <strong>{{ anchor_date }}</strong>.</p>
+    {% endif %}
+    {% if shared_records %}
+    <div class="table-wrap">
+        <table class="declines-table">
+            <thead>
+                <tr>
+                    <th>Query</th>
+                    <th>Risk</th>
+                    <th>Total clicks</th>
+                    <th>Pages involved</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in shared_records %}
+                <tr>
+                    <td class="page-col"><a href="/cannibalization/query?query={{ record.query|quote_query }}&lens={{ selected_lens }}">{{ record.query }}</a></td>
+                    <td>{{ record.risk_score }}</td>
+                    <td>{{ record.total_clicks|num }}</td>
+                    <td>{{ record.page_count }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="detail-summary">No shared cannibalization queries were found for this page pair in the current lens.</p>
+    {% endif %}
+</section>
+{% endblock %}
